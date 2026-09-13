@@ -3,55 +3,53 @@
 #include <stdint.h>
 #include "pins.h"
 
-namespace Set_sound
+namespace SetSound
 {
-    constexpr int DURATION = 1000; // длительность
-    constexpr int PAUSE = 100;
-    constexpr int FREQ_HZ = 1900; // частота баззера
-    constexpr int FREQ_INTERVAL = 300;
-    constexpr float TIME_SOUND = (DURATION - 2 * PAUSE) / 3;
-    constexpr int TONE_1 = FREQ_HZ + FREQ_INTERVAL;     // тон выше
-    constexpr int TONE_2 = FREQ_HZ + 2 * FREQ_INTERVAL; // тон еще выше
+    constexpr int DURATION_MS = 1000;                                             // длительность
+    constexpr int DURATION_TONE_MS = 40;                                          // длительность тона
+    constexpr int DURATION_LIGHTING_LED_MS = 40;                                  // длительность свечения индикаторонорго светодиода
+    constexpr int PAUSE_MS = 100;                                                 // пауза между звуками
+    constexpr int FREQ_HZ = 1900;                                                 // частота баззера
+    constexpr int FREQ_INTERVAL_HZ = 300;                                         // величина на которую изменяется частота баззера
+    constexpr float DURATION_SESSION_SOUND_MS = (DURATION_MS - 2 * PAUSE_MS) / 3; // длительность одного сигнала из 3х
+    constexpr int TONE_1 = FREQ_HZ + FREQ_INTERVAL_HZ;                            // тон выше
+    constexpr int TONE_2 = FREQ_HZ + 2 * FREQ_INTERVAL_HZ;                        // тон еще выше
 }
 
 // звук приветсвия(запуска)
 void start_sound_welcome()
 {
-    tone(Indication::BUZZER, Set_sound::FREQ_HZ, Set_sound::TIME_SOUND);
-    delay(Set_sound::PAUSE);
+    tone(Indication::BUZZER, SetSound::FREQ_HZ, SetSound::DURATION_SESSION_SOUND_MS);
+    delay(SetSound::PAUSE_MS);
 
-    tone(Indication::BUZZER, Set_sound::TONE_1, Set_sound::TIME_SOUND);
-    delay(Set_sound::PAUSE);
+    tone(Indication::BUZZER, SetSound::TONE_1, SetSound::DURATION_SESSION_SOUND_MS);
+    delay(SetSound::PAUSE_MS);
 
-    tone(Indication::BUZZER, Set_sound::TONE_2, Set_sound::TIME_SOUND);
-    delay(Set_sound::PAUSE);
+    tone(Indication::BUZZER, SetSound::TONE_2, SetSound::DURATION_SESSION_SOUND_MS);
+    delay(SetSound::PAUSE_MS);
 
     noTone(Indication::BUZZER);
     digitalWrite(Indication::LED_BASE_BOARD, LOW); // инвертированный светодиод
 }
 
-//  мелодии включения
+//  мелодии включения с индикацией
 void set_melody_on()
 {
-    // tone(pin, тон, длительность тона)
-    const int pause_tone = 40;
-    const int pause_led = 40;
-
-    tone(Indication::BUZZER, Set_sound::FREQ_HZ, pause_tone);    // пик 1
-    led_base_board(Indication::LED_BASE_BOARD, HIGH, pause_led); // вспышка 1 на плате вкл
+    tone(Indication::BUZZER, SetSound::FREQ_HZ, SetSound::DURATION_TONE_MS);              // пик 1
+    led_base_board(Indication::LED_BASE_BOARD, HIGH, SetSound::DURATION_LIGHTING_LED_MS); // вспышка 1 на плате вкл
     delay(10.0);
 
     led_base_board(Indication::LED_BASE_BOARD, LOW, 200);
-    tone(Indication::BUZZER, Set_sound::FREQ_HZ, pause_tone); // пик 2
+    tone(Indication::BUZZER, SetSound::FREQ_HZ, SetSound::DURATION_TONE_MS); // пик 2
 
-    led_base_board(Indication::LED_BASE_BOARD, HIGH, pause_led);
+    led_base_board(Indication::LED_BASE_BOARD, HIGH, SetSound::DURATION_LIGHTING_LED_MS);
     led_base_board(Indication::LED_BASE_BOARD, LOW, 0);
 }
 
-// мелодии выключения
+// мелодии выключения с индикацией
 void set_melody_off()
 {
-    tone(Indication::BUZZER, Set_sound::FREQ_HZ, 200.0); // тон 2000 лучше слышно
+    tone(Indication::BUZZER, SetSound::FREQ_HZ, 200.0);
     led_base_board(Indication::LED_BASE_BOARD, HIGH, 400);
     led_base_board(Indication::LED_BASE_BOARD, LOW, 0);
 }
