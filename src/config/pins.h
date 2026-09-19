@@ -4,13 +4,20 @@
 #include <Arduino.h>
 
 // любая индикация
-namespace Indication
+namespace Indicator
 {
-    constexpr int LED_BASE_BOARD = D13; // светодиод на плате
-    //constexpr int LED_BLUE_WIFI = 16;  // индикация wifi
-    constexpr int LED_GREEN_OFF = D9;  // состояние выключено
-    constexpr int LED_RED_ON = D10;     // состояние включено
-    constexpr int BUZZER = D11;         // звуковая индикация
+    namespace Led
+    {
+        constexpr int BASE_BOARD = D13; // светодиод на плате
+        constexpr int GREEN = D9;       // состояние выключено
+        constexpr int RED = D10;        // состояние включено
+        // constexpr int BLUE = 16;  // индикация wifi
+    }
+
+    namespace Sound
+    {
+        constexpr int BUZZER = D11; // звуковая индикация
+    }
 
 }
 
@@ -19,19 +26,26 @@ namespace RelayModule
 {
     constexpr int RELAY_1 = D8;
     constexpr int RELAY_2 = D7;
-    constexpr int PAUSE_MS = 200; // задержка между включением 1го и 2го реле в мс
-    bool state_relays = false;    // состояние реле
+    bool state_relays = false; // состояние реле
 
 }
 
 // кнопка управления
 namespace Switch
-{
-    constexpr int SWITH = D12;
-    constexpr int DEFAULT_BOUNCE_TIME_MS = 60;   // значение по умолчанию примерно 60 -150 ms
-    constexpr int DEFAULT_DOUBLE_TIME_MS = 1300; // значение по умолчанию
-    constexpr int BOUNCE_TIME_MS = 100;          // от дребезга
-    constexpr int DOUBLE_TIME_MS = 1300;         // 1300 . время после после которого нажатие можно считать двойным
+{ // длительности связанные с чтением кнопки
+    namespace Duration
+    {
+        constexpr int DEFAULT_BOUNCE_TIME_MS = 60;   // значение по умолчанию примерно 60-150 ms
+        constexpr int DEFAULT_DOUBLE_TIME_MS = 1300; // значение по умолчанию
+        constexpr int BOUNCE_TIME_MS = 100;          // от дребезга
+        constexpr int DOUBLE_TIME_MS = 1300;         // 1300 . время после после которого нажатие можно считать двойным
+    }
+    // все кнопки управления
+    namespace Buttons
+    {
+        constexpr int CONTROL_PANEL_BUTTON = D12; // кнопка на плате упраления
+        // constexpr int BASE_BOARD_BUTTON; // кнопка на основной плате
+    }
 
 }
 

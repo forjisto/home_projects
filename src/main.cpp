@@ -9,16 +9,15 @@
 // зеленый - ВЫКЛ
 void indication_led(uint8_t val)
 {
-  digitalWrite(Indication::LED_BASE_BOARD, val);
-  digitalWrite(Indication::LED_RED_ON, val);
-  digitalWrite(Indication::LED_GREEN_OFF, !val);
+  digitalWrite(Indicator::Led::BASE_BOARD, val);
+  digitalWrite(Indicator::Led::RED, val);
+  digitalWrite(Indicator::Led::GREEN, !val);
 }
 
 // релейный модуль
 void relay_module(bool val)
 {
   digitalWrite(RelayModule::RELAY_1, val);
-  delay(RelayModule::PAUSE_MS);
   digitalWrite(RelayModule::RELAY_2, val);
 }
 
@@ -49,7 +48,7 @@ enum PumpMode
 PressType getPressType()
 {
 
-  StateSwitch.reading = digitalRead(Switch::SWITH);
+  StateSwitch.reading = digitalRead(Switch::Buttons::CONTROL_PANEL_BUTTON);
 
   if (StateSwitch.reading && !StateSwitch.last_reading)
   {
@@ -61,9 +60,9 @@ PressType getPressType()
   {
     Serial.println("отпустил");
     // если было одно нажатие
-    if (((millis() - StateSwitch.on_time) > Switch::BOUNCE_TIME_MS))
+    if (((millis() - StateSwitch.on_time) > Switch::Duration::BOUNCE_TIME_MS))
     { // если было 2 нажатия
-      if ((millis() - StateSwitch.last_swith_time) >= Switch::DOUBLE_TIME_MS)
+      if ((millis() - StateSwitch.last_swith_time) >= Switch::Duration::DOUBLE_TIME_MS)
       {
         StateSwitch.last_swith_time = millis();
         StateSwitch.single = true;
@@ -92,12 +91,12 @@ PressType getPressType()
 
   bool state_on = (!StateSwitch.turbo_off &&
                    StateSwitch.multi &&
-                   (millis() - StateSwitch.last_swith_time) > Switch::DOUBLE_TIME_MS);
+                   (millis() - StateSwitch.last_swith_time) > Switch::Duration::DOUBLE_TIME_MS);
 
   bool state_off = (StateSwitch.turbo_off &&
                     StateSwitch.multi &&
                     StateSwitch.reading &&
-                    (millis() - StateSwitch.on_time) > Switch::BOUNCE_TIME_MS);
+                    (millis() - StateSwitch.on_time) > Switch::Duration::BOUNCE_TIME_MS);
 
   if (state_on)
   {
@@ -127,14 +126,14 @@ void setPumpMode(PumpMode mode)
   {
   case OFF:
     pump_and_indication(false);
-    Timer_nasos::stateTimer = false;
+    TimerPump::stateTimer = false;
     Serial.println("таймер выкл");
     break;
 
   case ON:
     pump_and_indication(true);
-    Timer_nasos::pumpStartTime = millis();
-    Timer_nasos::stateTimer = true;
+    TimerPump::pumpStartTime = millis();
+    TimerPump::stateTimer = true;
     Serial.println("таймер запушен");
     break;
   }
@@ -143,7 +142,7 @@ void setPumpMode(PumpMode mode)
 // проверка таймера
 void chekTimer()
 {
-  if (Timer_nasos::stateTimer && (millis() - Timer_nasos::pumpStartTime >= Timer_nasos::DURATION_MS))
+  if (TimerPump::stateTimer && (millis() - TimerPump::pumpStartTime >= TimerPump::DURATION_MS))
   {
     Serial.println("время вышло");
     setPumpMode(OFF);
@@ -171,13 +170,14 @@ void setup()
   Serial.begin(9600);
   delay(500);
 
-  pinMode(Indication::LED_BASE_BOARD, OUTPUT);
-  pinMode(Indication::LED_RED_ON, OUTPUT);
-  pinMode(Indication::LED_GREEN_OFF, OUTPUT);
-  // pinMode(Indication::LED_BLUE_WIFI, OUTPUT);
+  pinMode(Indicator::Led::BASE_BOARD, OUTPUT);
+  pinMode(Indicator::Led::GREEN, OUTPUT);
+  pinMode(Indicator::Led::RED, OUTPUT);
+  pinMode(Indicator::Sound::BUZZER, OUTPUT);
+
   pinMode(RelayModule::RELAY_1, OUTPUT);
   pinMode(RelayModule::RELAY_2, OUTPUT);
-  pinMode(Switch::SWITH, OUTPUT);
+  pinMode(Switch::Buttons::CONTROL_PANEL_BUTTON, INPUT);
 
   indication_led(LOW);
   start_sound_welcome();

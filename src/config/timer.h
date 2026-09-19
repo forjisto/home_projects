@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 // таймер для насоса
-namespace Timer_nasos
+namespace TimerPump
 {
     // constexpr int CHEK_PIN = 21;
     constexpr uint32_t MIN_TO_MS = 60 * 1000U;                         // число для конвертации минут в мс
