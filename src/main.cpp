@@ -103,9 +103,9 @@ void setPumpMode(RelayModule::PumpMode mode)
 }
 
 // функция исполнитель. включаеет насос
-void handleButton(Switch::Signal press)
+void handleButton(Switch::Signal command)
 {
-  switch (press)
+  switch (command)
   {
   case Switch::Signal::COMMAND_OFF:
     setPumpMode(RelayModule::OFF);
