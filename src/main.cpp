@@ -1,168 +1,135 @@
 #include <Arduino.h>
 
-#include <config/pins.h>
-#include <config/sounds.h>
-#include <config/timer.h>
-
-// функция настройки включения светодиодов показывающих статус насоса
-// красный - ВКЛ
-// зеленый - ВЫКЛ
-void indication_led(uint8_t val)
-{
-  digitalWrite(Indicator::Led::BASE_BOARD, val);
-  digitalWrite(Indicator::Led::RED, val);
-  digitalWrite(Indicator::Led::GREEN, !val);
-}
-
-// релейный модуль
-void relay_module(bool val)
-{
-  digitalWrite(RelayModule::RELAY_1, val);
-  digitalWrite(RelayModule::RELAY_2, val);
-}
+#include "pins.h"
+#include "sounds.h"
+#include "timer.h"
 
 // управление  насосом и индикацией
-void pump_and_indication(bool val)
+void settingPumpAndIndication(bool val)
 {
-  indication_led(val);
-  enable_sound(val);
-  relay_module(val);
+  Indicator::Light::statePump(val);
+  Sound::Play::enableSound(val);
+  RelayModule::relay(val);
 }
 
-// тип нажатий кнопки
-enum PressType
-{
-  NONE,
-  SINGLE, // одно нажатие
-  DOUBLE  // двойное нажатие
-};
-
-// режим насоса
-enum PumpMode
-{
-  OFF,
-  ON
-};
-
 // функция читающая состояние кнопки и возвращяющая значения для передачи в функцию исполнителя
-PressType getPressType()
+Switch::Signal getSignal()
 {
+  StateSwitch.reading = (digitalRead(Switch::Buttons::BUTTON_CONTROL_PANEL) ||
+                         digitalRead(Switch::Buttons::BUTTON_BASE_BOARD));
 
-  StateSwitch.reading = digitalRead(Switch::Buttons::CONTROL_PANEL_BUTTON);
-
-  if (StateSwitch.reading && !StateSwitch.last_reading)
+  // нажал и последнее_состояние
+  if (StateSwitch.reading &&
+      !StateSwitch.last_reading)
   {
-    Serial.println("нажал");
-    StateSwitch.on_time = millis();
+    Serial.println("нажал кнопку");
+    StateSwitch.on_time = millis(); // делаем ометку времени когда нажалось
   }
 
-  if (!StateSwitch.reading && StateSwitch.last_reading)
+  // отпустил и теперь отпущена_кнока и состояние Нажал есть
+  if (!StateSwitch.reading &&
+      StateSwitch.last_reading)
   {
     Serial.println("отпустил");
-    // если было одно нажатие
-    if (((millis() - StateSwitch.on_time) > Switch::Duration::BOUNCE_TIME_MS))
-    { // если было 2 нажатия
-      if ((millis() - StateSwitch.last_swith_time) >= Switch::Duration::DOUBLE_TIME_MS)
-      {
-        StateSwitch.last_swith_time = millis();
-        StateSwitch.single = true;
-        // StateSwitch.count = 1;
 
-        Serial.println("DOUBLE");
+    // находим разницу между сейчас и пенрвым нажатием
+    // если нажатие болше BOUNCE_TIME_MS, то
+    if (
+        (millis() - StateSwitch.on_time) >
+        Switch::Duration::BOUNCE_TIME_MS)
+    {
+      // если разница между сейчас и позледним нажатием больше ОКНА ДВОЙНОГО НАЖАТИЯ, то
+      if (
+          (millis() - StateSwitch.last_swith_time) >=
+          Switch::Duration::DOUBLE_TIME_MS)
+      { // module Single
+        // запоминаем когда это было
+        StateSwitch.last_swith_time = millis();
+        Serial.println("- single");
       }
+      // если между сейчас и последним нажатием прошло меньше времени, то
       else
-      {
-        // StateSwitch.count++;
-
+      { // module Double
+        // запоминаем когда это было
         StateSwitch.last_swith_time = millis();
-
         StateSwitch.single = false;
         StateSwitch.multi = true;
 
-        Serial.println("single");
+        Serial.println("-- double");
       }
     }
   }
   StateSwitch.last_reading = StateSwitch.reading;
 
-  //===============================
-  // ДЕЙСТВИЯ ПО КОЛИЧЕСТВУ НАЖАТИЙ
-  //===============================
+  // включение
+  bool condition_on = (StateSwitch.multi && !RelayModule::state);
+  // ВЫКЛ
+  bool condition_off = (StateSwitch.single &&
+                        RelayModule::state &&
+                        StateSwitch.reading);
 
-  bool state_on = (!StateSwitch.turbo_off &&
-                   StateSwitch.multi &&
-                   (millis() - StateSwitch.last_swith_time) > Switch::Duration::DOUBLE_TIME_MS);
-
-  bool state_off = (StateSwitch.turbo_off &&
-                    StateSwitch.multi &&
-                    StateSwitch.reading &&
-                    (millis() - StateSwitch.on_time) > Switch::Duration::BOUNCE_TIME_MS);
-
-  if (state_on)
+  if (condition_on)
   {
-
-    StateSwitch.single = false;
-    StateSwitch.turbo_off = true;
-    return DOUBLE;
-  }
-
-  // 5. когда нажатие было одно, то выкл
-
-  if (state_off)
-  {
-
-    StateSwitch.single = false;
+    StateSwitch.single = true;
     StateSwitch.multi = false;
-    StateSwitch.turbo_off = false;
-    return SINGLE;
+    return Switch::Signal::COMMAND_ON;
   }
-  return NONE;
+
+  if (condition_off)
+  {
+    return Switch::Signal::COMMAND_OFF;
+  }
+
+  return Switch::Signal::NONE;
 }
 
 // управление насосом
-void setPumpMode(PumpMode mode)
+void setPumpMode(RelayModule::PumpMode mode)
 {
   switch (mode)
   {
-  case OFF:
-    pump_and_indication(false);
-    TimerPump::stateTimer = false;
+  case RelayModule::OFF:
+    settingPumpAndIndication(false);
+    RelayModule::state = false;
     Serial.println("таймер выкл");
     break;
 
-  case ON:
-    pump_and_indication(true);
-    TimerPump::pumpStartTime = millis();
-    TimerPump::stateTimer = true;
+  case RelayModule::ON:
+    settingPumpAndIndication(true);
+    RelayModule::state = true;
     Serial.println("таймер запушен");
     break;
   }
 }
 
-// проверка таймера
-void chekTimer()
-{
-  if (TimerPump::stateTimer && (millis() - TimerPump::pumpStartTime >= TimerPump::DURATION_MS))
-  {
-    Serial.println("время вышло");
-    setPumpMode(OFF);
-  }
-}
-
 // функция исполнитель. включаеет насос
-void handleButton(PressType press)
+void handleButton(Switch::Signal press)
 {
   switch (press)
   {
-  case SINGLE:
-    setPumpMode(OFF);
+  case Switch::Signal::COMMAND_OFF:
+    setPumpMode(RelayModule::OFF);
+    TimerPump::state = false;
+    TimerPump::createdTime = 0;
     break;
-  case DOUBLE:
-    setPumpMode(ON);
+
+  case Switch::Signal::COMMAND_ON:
+    setPumpMode(RelayModule::ON);
+    TimerPump::state = true;
+    TimerPump::createdTime = millis();
     break;
-  case NONE:
+
+  case Switch::Signal::NONE:
     break;
   }
+}
+// проверка таймера и действие когда время вышло
+void chekTimer()
+{
+  if ((millis() - TimerPump::createdTime) >=
+          TimerPump::settingDurationInMinutes(TimerPump::SET_DURATION_MINUTES) &&
+      TimerPump::state)
+    handleButton(Switch::Signal::COMMAND_OFF); // выключаем
 }
 
 void setup()
@@ -170,24 +137,24 @@ void setup()
   Serial.begin(9600);
   delay(500);
 
-  pinMode(Indicator::Led::BASE_BOARD, OUTPUT);
-  pinMode(Indicator::Led::GREEN, OUTPUT);
-  pinMode(Indicator::Led::RED, OUTPUT);
+  pinMode(Indicator::Light::BASE_BOARD, OUTPUT);
+  pinMode(Indicator::Light::GREEN, OUTPUT);
+  pinMode(Indicator::Light::RED, OUTPUT);
   pinMode(Indicator::Sound::BUZZER, OUTPUT);
 
-  pinMode(RelayModule::RELAY_1, OUTPUT);
-  pinMode(RelayModule::RELAY_2, OUTPUT);
-  pinMode(Switch::Buttons::CONTROL_PANEL_BUTTON, INPUT);
+  pinMode(RelayModule::RELAY, OUTPUT);
 
-  indication_led(LOW);
-  start_sound_welcome();
+  pinMode(Switch::Buttons::BUTTON_CONTROL_PANEL, INPUT);
+  pinMode(Switch::Buttons::BUTTON_BASE_BOARD, INPUT);
+
+  Indicator::Light::statePump(LOW);
+  Sound::Play::startSound();
 }
 
 void loop()
 {
   chekTimer();
-
-  PressType press = getPressType();
-  if (press != NONE)
-    handleButton(press);
+  Switch::Signal command = getSignal();
+  if (command != Switch::Signal::NONE)
+    handleButton(command);
 }
